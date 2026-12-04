@@ -656,7 +656,8 @@ var printControl = new ol.control.PrintDialog({
     switcher: false
 });
 printControl.setSize('A4');
-printControl.setOrientation('landscape');
+printControl.setOrientation('portrait');
+printControl.setMargin(10);
 
 printControl.on(['print', 'error'], function(e) {
     if (e.image) {
@@ -680,8 +681,33 @@ printControl.on(['print', 'error'], function(e) {
                 e.print.imageWidth,
                 e.print.imageHeight
             );
+
+            // 1. Titre du projet en haut à gauche
+            var headerY = Math.max(10, e.print.position[1] - 3);
             pdf.setFontSize(14);
-            pdf.text('%PTITLE%', e.print.position[0], Math.max(10, e.print.position[1] - 3));
+            pdf.setTextColor(30, 30, 30);
+            pdf.text('%PTITLE%', e.print.position[0], headerY);
+
+            // 2. Date d'impression en haut à droite (format JJ.MM.AAAA)
+            var now = new Date();
+            var dateStr = 'Imprimé le ' + now.toLocaleDateString('fr-CH');
+            var rightX = e.print.position[0] + e.print.imageWidth;
+            pdf.setFontSize(9);
+            pdf.setTextColor(100, 100, 100);
+            pdf.text(dateStr, rightX, headerY, { align: 'right' });
+            
+            // 3. Échelle numérique en bas à gauche (ex. Échelle 1 : 100'000)
+            var dialogScale = (typeof printControl.getScale === 'function') ? printControl.getScale() : null;
+            var resolution = map.getView().getResolution();
+            var rawScale = dialogScale ? dialogScale : (resolution / (0.0254 / 96));
+            if (rawScale) {
+                var scaleVal = Math.round(rawScale).toLocaleString('fr-CH');
+                var footerY = e.print.position[1] + e.print.imageHeight + 5;
+                pdf.setFontSize(9);
+                pdf.setTextColor(60, 60, 60);
+                pdf.text('Échelle 1 : ' + scaleVal, e.print.position[0], footerY);
+            }
+
             pdf.save(cleanFileName + '.pdf');
         } else {
             e.canvas.toBlob(function(blob) {
@@ -694,3 +720,4 @@ printControl.on(['print', 'error'], function(e) {
 });
 map.addControl(printControl);
 """.replace("%PTITLE%", safe_title)
+
