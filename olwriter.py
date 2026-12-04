@@ -139,6 +139,7 @@ class OpenLayersWriter(Writer):
         addLayersList = settings["Appearance"]["Layers list"]
         htmlTemplate = settings["Appearance"]["Template"]
         layerSearch = settings["Appearance"]["Layer search"]
+        printButton = settings["Appearance"].get("Print tool", False)
         searchLayer = settings["Appearance"]["Search layer"]
         widgetAccent = settings["Appearance"]["Widget Icon"]
         widgetBackground = settings["Appearance"]["Widget Background"]
@@ -192,7 +193,7 @@ class OpenLayersWriter(Writer):
         geocodingJS = geocodeJS(geocode)
         geocodingScript = geocodeScript(geocode)
         scaleBar = scaleBarScript(project)
-        printControl = printControlScript(projectTitle)
+        printControl = printControlScript(projectTitle, printButton)
         m2px = getM2px(mapUnitsLayers)
         (extracss, controlCount) = getCSS(geocode, geolocateUser, layerSearch,
                                           controlCount)
@@ -644,7 +645,9 @@ map.addControl(new ol.control.ScaleLine({}));"""
         return ""
 
 
-def printControlScript(pTitle):
+def printControlScript(pTitle, addPrintButton):
+    if not addPrintButton:
+        return ""
     safe_title = pTitle.replace("'", "\\'") if pTitle else "Carte"
     return """
 var printControl = new ol.control.PrintDialog({
