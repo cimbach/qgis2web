@@ -192,6 +192,7 @@ class OpenLayersWriter(Writer):
         geocodingJS = geocodeJS(geocode)
         geocodingScript = geocodeScript(geocode)
         scaleBar = scaleBarScript(project)
+        printControl = printControlScript(projectTitle)
         m2px = getM2px(mapUnitsLayers)
         (extracss, controlCount) = getCSS(geocode, geolocateUser, layerSearch,
                                           controlCount)
@@ -273,7 +274,8 @@ class OpenLayersWriter(Writer):
                   "@MAPUNITLAYERS@": mapUnitLayers,
                   "@TITLE@": title,
                   "@ABSTRACT@": abstract,
-                  "@SCALEBAR@": scaleBar}
+                  "@SCALEBAR@": scaleBar,
+				  "@PRINTCONTROL@": printControl}
         with open(os.path.join(folder, "resources", "qgis2web.js"),
                   "w") as f:
             out = replaceInScript("qgis2web.js", values)
@@ -468,6 +470,8 @@ def getCSS(geocode, geolocateUser, layerSearch, controlCount):
     extracss = """
         <link rel="stylesheet" """
     extracss += """href="./resources/ol-layerswitcher.css">
+		<link rel="stylesheet" """
+    extracss += """href="./resources/ol-ext.min.css">
         <link rel="stylesheet" """
     extracss += """href="./resources/qgis2web.css">"""
     # if geocode:
@@ -495,6 +499,7 @@ def getCSS(geocode, geolocateUser, layerSearch, controlCount):
 
 def getLayerSwitcher():
     return """
+        <script src="./resources/ol-ext.min.js"></script>
         <script src="./resources/ol-layerswitcher.js"></script>"""
 
 
@@ -507,6 +512,8 @@ def getPopup():
 
 def getJS(osmb):
     ol3qgis2webjs = """<script src="./resources/Autolinker.min.js"></script>
+        <script src="./resources/jspdf.umd.min.js"></script>
+        <script src="./resources/FileSaver.min.js"></script>
         <script src="./resources/qgis2web.js"></script>"""
     if osmb != "":
         ol3qgis2webjs += """
@@ -635,3 +642,46 @@ def scaleBarScript(project):
 map.addControl(new ol.control.ScaleLine({}));"""
     else:
         return ""
+
+
+def printControlScript(pTitle):
+    safe_title = pTitle.replace("'", "\\'") if pTitle else "Carte"
+    return """
+var printControl = new ol.control.PrintDialog({
+    lang: 'fr',
+    open: false,
+    switcher: false
+});
+printControl.setSize('A4');
+printControl.setOrientation('landscape');
+
+printControl.on(['print', 'error'], function(e) {
+    if (e.image) {
+        if (e.pdf) {
+            var pdf = new jspdf.jsPDF({
+                orientation: e.print.orientation,
+                unit: e.print.unit,
+                format: e.print.size
+            });
+            pdf.addImage(
+                e.image,
+                'JPEG',
+                e.print.position[0],
+                e.print.position[1],
+                e.print.imageWidth,
+                e.print.imageHeight
+            );
+            pdf.setFontSize(14);
+            pdf.text('%PTITLE%', e.print.position[0], Math.max(10, e.print.position[1] - 3));
+            pdf.save('%PTITLE%.pdf');
+        } else {
+            e.canvas.toBlob(function(blob) {
+                saveAs(blob, '%PTITLE%.' + e.imageType.replace('image/', ''));
+            }, e.imageType);
+        }
+    } else {
+        alert("Erreur lors de la capture : vérifiez que toutes les couches autorisent le CORS.");
+    }
+});
+map.addControl(printControl);
+""".replace("%PTITLE%", safe_title)
