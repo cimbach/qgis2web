@@ -130,6 +130,7 @@ specificParams = {
     #"Add abstract": "leaflet",
     #"Title": "OL3",
     "Attribute filter": "leaflet"
+	"Print tool": "OL3"
 }
 
 specificOptions = {

@@ -648,8 +648,8 @@ map.addControl(new ol.control.ScaleLine({}));"""
 def printControlScript(pTitle, addPrintButton):
     if not addPrintButton:
         return ""
-    safe_title = pTitle.replace("'", "\\'") if pTitle else "Carte"
-    return """
+    safe_title = pTitle.replace("'", "\\'").replace("\n", " ").replace("\r", "") if pTitle else "Carte"
+    return r"""
 var printControl = new ol.control.PrintDialog({
     lang: 'fr',
     open: false,
@@ -660,8 +660,14 @@ printControl.setOrientation('landscape');
 
 printControl.on(['print', 'error'], function(e) {
     if (e.image) {
+        var cleanFileName = '%PTITLE%'.replace(/[^a-z0-9àâäéèêëîïôöùûüç\-_]/gi, '_').replace(/_+/g, '_');
         if (e.pdf) {
-            var pdf = new jspdf.jsPDF({
+            var JsPDFConstructor = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : window.jsPDF;
+            if (!JsPDFConstructor) {
+                alert("Erreur : la librairie jsPDF n'est pas chargée.");
+                return;
+            }
+            var pdf = new JsPDFConstructor({
                 orientation: e.print.orientation,
                 unit: e.print.unit,
                 format: e.print.size
@@ -676,10 +682,10 @@ printControl.on(['print', 'error'], function(e) {
             );
             pdf.setFontSize(14);
             pdf.text('%PTITLE%', e.print.position[0], Math.max(10, e.print.position[1] - 3));
-            pdf.save('%PTITLE%.pdf');
+            pdf.save(cleanFileName + '.pdf');
         } else {
             e.canvas.toBlob(function(blob) {
-                saveAs(blob, '%PTITLE%.' + e.imageType.replace('image/', ''));
+                saveAs(blob, cleanFileName + '.' + e.imageType.replace('image/', ''));
             }, e.imageType);
         }
     } else {

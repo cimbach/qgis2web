@@ -430,7 +430,11 @@ td video {
 /* Alignement et taille identiques aux boutons standards de qgis2web */
 #top-left-container .ol-print {
     position: relative !important;
-    left: 8px !important;
+    top: auto !important;
+    left: auto !important;
+    float: left !important;
+    clear: both !important;
+    margin-left: 8px !important;
     margin-top: 8px !important;
     width: fit-content !important;
 }
@@ -472,12 +476,17 @@ td video {
     display: none !important;
 }
 
-/* 3. Éviter les barres de défilement parasites sur la carte */
+/* Éviter les barres de défilement parasites sur la carte */
 #map {
     overflow: hidden !important;
 }
 
-/* 4. Nettoyer la boîte de dialogue d'impression */
+/* Affiche la boîte de dialogue au dessus d'un éventuel popup */
+.ol-ext-dialog {
+    z-index: 1000 !important;
+}
+
+/* Nettoyer la boîte de dialogue d'impression */
 .ol-ext-dialog,
 .ol-ext-dialog * {
     box-sizing: border-box;
