@@ -129,7 +129,7 @@ def getDefaultParams():
 specificParams = {
     #"Add abstract": "leaflet",
     #"Title": "OL3",
-    "Attribute filter": "leaflet"
+    "Attribute filter": "leaflet",
 	"Print tool": "OL3"
 }
 
