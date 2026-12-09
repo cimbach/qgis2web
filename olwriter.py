@@ -650,6 +650,59 @@ def printControlScript(pTitle, addPrintButton):
         return ""
     safe_title = pTitle.replace("'", "\\'").replace("\n", " ").replace("\r", "") if pTitle else "Carte"
     return r"""
+// Imposer des paliers d'échelles rondes lors du zoom à la molette
+var fixedScales = [
+    100, 200, 500, 1000, 2500, 5000,
+    10000, 25000, 50000, 100000
+];
+var pixelSize = 0.0254 / 96; //96dpi standard
+
+// Remplacer le calcul sphérique d'ol-ext par un calcul métrique exact (idéal pour EPSG:2056)
+ol.sphere.getMapScale = function(map, ppi) {
+    var res = map.getView().getResolution();
+    if (!res) return 0;
+    var pxSize = 0.0254 / (ppi || 96);
+    return res / pxSize;
+};
+
+ol.sphere.setMapScale = function(map, scale, ppi) {
+    if (!map || !scale) return;
+    var s = scale;
+    if (typeof scale === 'string') {
+        var parts = scale.replace(':', '/').split('/');
+        s = parseInt((parts[1] || parts[0] || '').replace(/[^\d]/g, ''), 10);
+        if (parts[1] && parseInt(parts[0], 10)) {
+            s /= parseInt(parts[0], 10);
+        }
+    }
+    if (!s) return;
+    var pxSize = 0.0254 / (ppi || 96);
+    map.getView().setResolution(s * pxSize);
+    return s;
+};
+
+// Configurer le menu déroulant des échelles de PrintDialog (la clé doit commencer par un espace dans ol-ext)
+var customScalesMenu = {};
+fixedScales.forEach(function(s) {
+    customScalesMenu[' ' + s] = '1/' + s.toLocaleString('fr-CH');
+});
+ol.control.PrintDialog.prototype.scales = customScalesMenu;
+
+// Imposer les mêmes paliers de résolution lors du zoom à la molette
+var fixedResolutions = fixedScales.slice().reverse().map(function(scale) {
+    return scale * pixelSize;
+});
+
+var currentView = map.getView();
+map.setView(new ol.View({
+    projection: currentView.getProjection(),
+    center: currentView.getCenter(),
+    resolution: currentView.getResolution(),
+    resolutions: fixedResolutions,
+    constrainResolution: true
+}));
+
+// Initialiser le contrôle d'impression
 var printControl = new ol.control.PrintDialog({
     lang: 'fr',
     open: false,
@@ -658,6 +711,15 @@ var printControl = new ol.control.PrintDialog({
 printControl.setSize('A4');
 printControl.setOrientation('portrait');
 printControl.setMargin(10);
+
+// Corriger l'arrondi du menu déroulant d'ol-ext pour l'aligner sur fixedScales
+printControl.setScale = function(e) {
+    ol.sphere.setMapScale(this.getMap(), e);
+    var snapped = fixedScales.reduce(function(prev, curr) {
+        return (Math.abs(curr - e) < Math.abs(prev - e) ? curr : prev);
+    });
+    this._input.scale.value = ' ' + snapped;
+};
 
 printControl.on(['print', 'error'], function(e) {
     if (e.image) {
@@ -683,7 +745,7 @@ printControl.on(['print', 'error'], function(e) {
             );
 
             // 1. Titre du projet en haut à gauche
-            var headerY = Math.max(10, e.print.position[1] - 3);
+            var headerY = Math.max(7, e.print.position[1] - 3);
             pdf.setFontSize(14);
             pdf.setTextColor(30, 30, 30);
             pdf.text('%PTITLE%', e.print.position[0], headerY);
@@ -695,11 +757,9 @@ printControl.on(['print', 'error'], function(e) {
             pdf.setFontSize(9);
             pdf.setTextColor(100, 100, 100);
             pdf.text(dateStr, rightX, headerY, { align: 'right' });
-            
-            // 3. Échelle numérique en bas à gauche (ex. Échelle 1 : 100'000)
-            var dialogScale = (typeof printControl.getScale === 'function') ? printControl.getScale() : null;
-            var resolution = map.getView().getResolution();
-            var rawScale = dialogScale ? dialogScale : (resolution / (0.0254 / 96));
+
+            // 3. Échelle numérique exacte en bas à gauche
+            var rawScale = printControl.getScale();
             if (rawScale) {
                 var scaleVal = Math.round(rawScale).toLocaleString('fr-CH');
                 var footerY = e.print.position[1] + e.print.imageHeight + 5;
