@@ -139,6 +139,7 @@ class OpenLayersWriter(Writer):
         addLayersList = settings["Appearance"]["Layers list"]
         htmlTemplate = settings["Appearance"]["Template"]
         layerSearch = settings["Appearance"]["Layer search"]
+        printButton = settings["Appearance"].get("Print tool", False)
         searchLayer = settings["Appearance"]["Search layer"]
         widgetAccent = settings["Appearance"]["Widget Icon"]
         widgetBackground = settings["Appearance"]["Widget Background"]
@@ -192,6 +193,7 @@ class OpenLayersWriter(Writer):
         geocodingJS = geocodeJS(geocode)
         geocodingScript = geocodeScript(geocode)
         scaleBar = scaleBarScript(project)
+        printControl = printControlScript(projectTitle, printButton)
         m2px = getM2px(mapUnitsLayers)
         (extracss, controlCount) = getCSS(geocode, geolocateUser, layerSearch,
                                           controlCount)
@@ -273,7 +275,8 @@ class OpenLayersWriter(Writer):
                   "@MAPUNITLAYERS@": mapUnitLayers,
                   "@TITLE@": title,
                   "@ABSTRACT@": abstract,
-                  "@SCALEBAR@": scaleBar}
+                  "@SCALEBAR@": scaleBar,
+				  "@PRINTCONTROL@": printControl}
         with open(os.path.join(folder, "resources", "qgis2web.js"),
                   "w") as f:
             out = replaceInScript("qgis2web.js", values)
@@ -468,6 +471,8 @@ def getCSS(geocode, geolocateUser, layerSearch, controlCount):
     extracss = """
         <link rel="stylesheet" """
     extracss += """href="./resources/ol-layerswitcher.css">
+		<link rel="stylesheet" """
+    extracss += """href="./resources/ol-ext.min.css">
         <link rel="stylesheet" """
     extracss += """href="./resources/qgis2web.css">"""
     # if geocode:
@@ -495,6 +500,7 @@ def getCSS(geocode, geolocateUser, layerSearch, controlCount):
 
 def getLayerSwitcher():
     return """
+        <script src="./resources/ol-ext.min.js"></script>
         <script src="./resources/ol-layerswitcher.js"></script>"""
 
 
@@ -507,6 +513,8 @@ def getPopup():
 
 def getJS(osmb):
     ol3qgis2webjs = """<script src="./resources/Autolinker.min.js"></script>
+        <script src="./resources/jspdf.umd.min.js"></script>
+        <script src="./resources/FileSaver.min.js"></script>
         <script src="./resources/qgis2web.js"></script>"""
     if osmb != "":
         ol3qgis2webjs += """
@@ -635,3 +643,141 @@ def scaleBarScript(project):
 map.addControl(new ol.control.ScaleLine({}));"""
     else:
         return ""
+
+
+def printControlScript(pTitle, addPrintButton):
+    if not addPrintButton:
+        return ""
+    safe_title = pTitle.replace("'", "\\'").replace("\n", " ").replace("\r", "") if pTitle else "Carte"
+    return r"""
+// Imposer des paliers d'échelles rondes lors du zoom à la molette
+var fixedScales = [
+    100, 200, 500, 1000, 2500, 5000,
+    10000, 25000, 50000, 100000
+];
+var pixelSize = 0.0254 / 96; //96dpi standard
+
+// Remplacer le calcul sphérique d'ol-ext par un calcul métrique exact (idéal pour EPSG:2056)
+ol.sphere.getMapScale = function(map, ppi) {
+    var res = map.getView().getResolution();
+    if (!res) return 0;
+    var pxSize = 0.0254 / (ppi || 96);
+    return res / pxSize;
+};
+
+ol.sphere.setMapScale = function(map, scale, ppi) {
+    if (!map || !scale) return;
+    var s = scale;
+    if (typeof scale === 'string') {
+        var parts = scale.replace(':', '/').split('/');
+        s = parseInt((parts[1] || parts[0] || '').replace(/[^\d]/g, ''), 10);
+        if (parts[1] && parseInt(parts[0], 10)) {
+            s /= parseInt(parts[0], 10);
+        }
+    }
+    if (!s) return;
+    var pxSize = 0.0254 / (ppi || 96);
+    map.getView().setResolution(s * pxSize);
+    return s;
+};
+
+// Configurer le menu déroulant des échelles de PrintDialog (la clé doit commencer par un espace dans ol-ext)
+var customScalesMenu = {};
+fixedScales.forEach(function(s) {
+    customScalesMenu[' ' + s] = '1/' + s.toLocaleString('fr-CH');
+});
+ol.control.PrintDialog.prototype.scales = customScalesMenu;
+
+// Imposer les mêmes paliers de résolution lors du zoom à la molette
+var fixedResolutions = fixedScales.slice().reverse().map(function(scale) {
+    return scale * pixelSize;
+});
+
+var currentView = map.getView();
+map.setView(new ol.View({
+    projection: currentView.getProjection(),
+    center: currentView.getCenter(),
+    resolution: currentView.getResolution(),
+    resolutions: fixedResolutions,
+    constrainResolution: true
+}));
+
+// Initialiser le contrôle d'impression
+var printControl = new ol.control.PrintDialog({
+    lang: 'fr',
+    open: false,
+    switcher: false
+});
+printControl.setSize('A4');
+printControl.setOrientation('portrait');
+printControl.setMargin(10);
+
+// Corriger l'arrondi du menu déroulant d'ol-ext pour l'aligner sur fixedScales
+printControl.setScale = function(e) {
+    ol.sphere.setMapScale(this.getMap(), e);
+    var snapped = fixedScales.reduce(function(prev, curr) {
+        return (Math.abs(curr - e) < Math.abs(prev - e) ? curr : prev);
+    });
+    this._input.scale.value = ' ' + snapped;
+};
+
+printControl.on(['print', 'error'], function(e) {
+    if (e.image) {
+        var cleanFileName = '%PTITLE%'.replace(/[^a-z0-9àâäéèêëîïôöùûüç\-_]/gi, '_').replace(/_+/g, '_');
+        if (e.pdf) {
+            var JsPDFConstructor = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : window.jsPDF;
+            if (!JsPDFConstructor) {
+                alert("Erreur : la librairie jsPDF n'est pas chargée.");
+                return;
+            }
+            var pdf = new JsPDFConstructor({
+                orientation: e.print.orientation,
+                unit: e.print.unit,
+                format: e.print.size
+            });
+            pdf.addImage(
+                e.image,
+                'JPEG',
+                e.print.position[0],
+                e.print.position[1],
+                e.print.imageWidth,
+                e.print.imageHeight
+            );
+
+            // 1. Titre du projet en haut à gauche
+            var headerY = Math.max(7, e.print.position[1] - 3);
+            pdf.setFontSize(14);
+            pdf.setTextColor(30, 30, 30);
+            pdf.text('%PTITLE%', e.print.position[0], headerY);
+
+            // 2. Date d'impression en haut à droite (format JJ.MM.AAAA)
+            var now = new Date();
+            var dateStr = 'Imprimé le ' + now.toLocaleDateString('fr-CH');
+            var rightX = e.print.position[0] + e.print.imageWidth;
+            pdf.setFontSize(9);
+            pdf.setTextColor(100, 100, 100);
+            pdf.text(dateStr, rightX, headerY, { align: 'right' });
+
+            // 3. Échelle numérique exacte en bas à gauche
+            var rawScale = printControl.getScale();
+            if (rawScale) {
+                var scaleVal = Math.round(rawScale).toLocaleString('fr-CH');
+                var footerY = e.print.position[1] + e.print.imageHeight + 5;
+                pdf.setFontSize(9);
+                pdf.setTextColor(60, 60, 60);
+                pdf.text('Échelle 1 : ' + scaleVal, e.print.position[0], footerY);
+            }
+
+            pdf.save(cleanFileName + '.pdf');
+        } else {
+            e.canvas.toBlob(function(blob) {
+                saveAs(blob, cleanFileName + '.' + e.imageType.replace('image/', ''));
+            }, e.imageType);
+        }
+    } else {
+        alert("Erreur lors de la capture : vérifiez que toutes les couches autorisent le CORS.");
+    }
+});
+map.addControl(printControl);
+""".replace("%PTITLE%", safe_title)
+

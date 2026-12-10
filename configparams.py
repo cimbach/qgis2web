@@ -65,6 +65,7 @@ def getParams(configure_exporter_action=None):
             "Measure tool": ("None", "Metric", "Imperial"),
             "Address search": ("None", "Nominatim OSM", "France BAN"),
             "Layer search": ("None", "placeholder"),
+            "Print tool": False,
             "Show popups on hover": False,
             "Highlight on hover": False,
             "Template": getTemplates(),
@@ -128,7 +129,8 @@ def getDefaultParams():
 specificParams = {
     #"Add abstract": "leaflet",
     #"Title": "OL3",
-    "Attribute filter": "leaflet"
+    "Attribute filter": "leaflet",
+	"Print tool": "OL3"
 }
 
 specificOptions = {

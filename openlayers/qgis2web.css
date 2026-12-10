@@ -424,3 +424,75 @@ td video {
     color: orangered;
 	font-size: 15px;
 }
+
+/* --- Correctifs complets pour ol-ext PrintDialog --- */
+
+/* Alignement et taille identiques aux boutons standards de qgis2web */
+#top-left-container .ol-print {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    float: left !important;
+    clear: both !important;
+    margin-left: 8px !important;
+    margin-top: 8px !important;
+    width: fit-content !important;
+}
+
+#top-left-container .ol-print button {
+    display: block !important;
+    margin: 1px !important;
+    padding: 0 !important;
+    font-size: 1.14em !important;
+    height: 1.375em !important;
+    width: 1.375em !important;
+    line-height: 0.4em !important;
+}
+
+/* Protéger le LayerSwitcher de qgis2web contre les règles globales de ol-ext */
+#top-right-container .layer-switcher {
+    position: relative !important;
+    top: auto !important;
+    right: auto !important;
+    overflow: visible !important;
+    max-height: none !important;
+}
+
+#top-right-container .layer-switcher .panel {
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    max-height: 70vh !important;
+    margin: 0 !important;
+}
+
+#top-right-container .layer-switcher ul {
+    list-style: none !important;
+    margin: 0 !important;
+    padding-left: 1em !important;
+}
+
+/* Masquer les curseurs d'opacité quand le panneau est replié */
+#top-right-container .layer-switcher:not(.shown) .panel {
+    display: none !important;
+}
+
+/* Éviter les barres de défilement parasites sur la carte */
+#map {
+    overflow: hidden !important;
+}
+
+/* Affiche la boîte de dialogue au dessus d'un éventuel popup */
+.ol-ext-dialog {
+    z-index: 1000 !important;
+}
+
+/* Nettoyer la boîte de dialogue d'impression */
+.ol-ext-dialog,
+.ol-ext-dialog * {
+    box-sizing: border-box;
+}
+
+.ol-ext-dialog .ol-closebox {
+    background-color: transparent !important;
+    color: #333 !important;
+}

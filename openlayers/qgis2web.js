@@ -516,6 +516,9 @@ var bottomRightContainerDiv = document.getElementById('bottom-right-container')
 //scalebar
 @SCALEBAR@
 
+//print
+@PRINTCONTROL@
+
 //layerswitcher
 @LAYERSLIST@
 
@@ -591,6 +594,11 @@ document.addEventListener('DOMContentLoaded', function() {
     var searchLayerControl = document.getElementsByClassName('search-layer')[0];
     if (searchLayerControl) {
         topLeftContainerDiv.appendChild(searchLayerControl);
+    }
+    //print control
+    var printDialogControl = document.getElementsByClassName('ol-print')[0];
+    if (printDialogControl) {
+        topLeftContainerDiv.appendChild(printDialogControl);
     }
     //scale line
     var scaleLineControl = document.getElementsByClassName('ol-scale-line')[0];
