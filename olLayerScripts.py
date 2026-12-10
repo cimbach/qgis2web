@@ -779,6 +779,7 @@ def getWMS(source, layer, layerAttr, layerName, opacity, minResolution,
     return '''var lyr_%(n)s = new ol.layer.Tile({
                             source: new ol.source.TileWMS(({
                               url: "%(url)s",
+                              crossOrigin: 'anonymous',
                               attributions: '%(layerAttr)s',
                               params: {
                                 "LAYERS": "%(layers)s",
