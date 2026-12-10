@@ -135,14 +135,29 @@
       }
 
       /* Maintient le layer-switcher à gauche à 200px du haut et limite sa hauteur */
-      .layer-switcher {
+      #map .layer-switcher {
         position: absolute !important;
-        top: 200px !important;
-        left: 10px !important;
+        top: 245px; /* Valeur de secours avant exécution du JS */
+        left: 8px !important;
         right: auto !important;
         max-width: calc(100vw - 60px) !important;
-        max-height: calc(100vh - 220px) !important;
+        max-height: calc(100vh - 265px) !important; / *Valeur de secours */
       }
+      
+      /* Panneau du layer-switcher : semi-transparent par défaut */
+      #map .layer-switcher .panel,
+      #map .layer-switcher.shown {
+        background-color: rgba(255, 255, 255, 0.6) !important;
+        transition: background-color 0.2s ease;
+      }
+
+      /* Panneau du layer-switcher : blanc opaque au survol de la souris */
+      #map .layer-switcher:hover .panel,
+      #map .layer-switcher.shown:hover {
+        background-color: rgba(255, 255, 255, 1) !important;
+      }
+
+
 
       /* Ajoute une barre de défilement interne avant d'atteindre le bas de l'écran */
       .layer-switcher .panel {
