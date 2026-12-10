@@ -373,10 +373,54 @@ if (hasTouchScreen || isSmallScreen) {
 		}, 500);
 	});	
 }
-"""     
+"""
+        # Positionne dynamiquement le gestionnaire de couches sous le dernier outil actif à gauche
+        layersList += """
+// Calcule la position verticale sous le dernier bouton d'outil visible à gauche
+function positionLayerSwitcherBelowTools() {
+    var switcher = document.querySelector('#map .layer-switcher');
+    if (!switcher) return;
+
+    var toolSelectors = [
+        '.ol-zoom',
+        '.geolocate',
+        '.measure-control',
+        '.ol-search',
+        '.ol-print'
+    ];
+
+    var maxBottom = 0;
+    var mapRect = document.getElementById('map').getBoundingClientRect();
+
+        toolSelectors.forEach(function(sel) {
+        var container = document.querySelector('#map ' + sel);
+        if (container && container.offsetParent !== null) {
+            // Cibler directement le bouton visible (évite les marges invisibles du conteneur)
+            var visibleEl = container.querySelector('button') || container;
+            var rect = visibleEl.getBoundingClientRect();
+            var relBottom = rect.bottom - mapRect.top;
+            if (relBottom > maxBottom) {
+                maxBottom = relBottom;
+            }
+        }
+    });
+
+    // Applique exactement l'espacement standard entre les boutons d'outils (7px)
+    if (maxBottom > 0) {
+        var topPos = Math.round(maxBottom + 4);
+        switcher.style.setProperty('top', topPos + 'px', 'important');
+        switcher.style.setProperty('max-height', 'calc(100vh - ' + (topPos + 20) + 'px)', 'important');
+    }
+}
+
+// Exécute le repositionnement après l'initialisation des contrôles et lors du redimensionnement
+setTimeout(positionLayerSwitcherBelowTools, 100);
+window.addEventListener('resize', positionLayerSwitcherBelowTools);
+"""
     else:
         layersList = ""
     return layersList
+
 
 def hex_to_rgba(hex_color, alpha):
     hex_color = hex_color.lstrip('#')
